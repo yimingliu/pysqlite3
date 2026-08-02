@@ -11,3 +11,5 @@ wheelhouse/
 *.o
 *.pyc
 __pycache__/
+
+venv/

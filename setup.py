@@ -2,10 +2,12 @@
 # setup.py: the distutils script
 #
 import os
+import sys
 
 from setuptools import Extension
 from setuptools import setup
 
+HERE = os.path.dirname(os.path.abspath(__file__))
 
 sources = [os.path.join('src', source)
            for source in ["module.c", "connection.c", "cursor.c", "cache.c",
@@ -14,11 +16,45 @@ sources = [os.path.join('src', source)
 include_dirs = []
 libraries = []
 
-if os.path.exists('sqlite3.c') and os.path.exists('sqlite3.h'):
+
+def have_amalgamation():
+    return all(os.path.exists(os.path.join(HERE, f))
+               for f in ('sqlite3.c', 'sqlite3.h'))
+
+
+def fetch_amalgamation():
+    sys.path.insert(0, os.path.join(HERE, 'build-scripts'))
+    import fetch_source
+    fetch_source.download()
+
+# PYSQLITE3_NO_DOWNLOAD=1        skip the download (offline / packaging)
+# PYSQLITE3_ALLOW_SYSTEM_SQLITE=1  link the host's libsqlite3 on purpose
+if not have_amalgamation() and os.environ.get('PYSQLITE3_NO_DOWNLOAD') != '1':
+    try:
+        fetch_amalgamation()
+    except Exception as exc:
+        raise SystemExit(
+            "\npysqlite3: could not fetch the pinned SQLite amalgamation."
+            "\n\n    %s"
+            "\n\nThis build needs it and will not fall back to the host's"
+            "\nlibsqlite3. Fetch it by hand and re-run:"
+            "\n\n    python build-scripts/fetch_source.py"
+            "\n\nOr link the system library on purpose:"
+            " PYSQLITE3_ALLOW_SYSTEM_SQLITE=1\n" % exc)
+
+if have_amalgamation():
     sources.append('sqlite3.c')
     include_dirs.append('.')
-else:
+elif os.environ.get('PYSQLITE3_ALLOW_SYSTEM_SQLITE') == '1':
     libraries = ['sqlite3']
+else:
+    raise SystemExit(
+        "\npysqlite3: refusing to build without the pinned SQLite amalgamation."
+        "\n\nDownloads are disabled (PYSQLITE3_NO_DOWNLOAD=1) and sqlite3.c is"
+        "\nnot present. Fetch it first:"
+        "\n\n    python build-scripts/fetch_source.py"
+        "\n\nOr link the system library on purpose:"
+        " PYSQLITE3_ALLOW_SYSTEM_SQLITE=1\n")
 
 extensions = [
     Extension(

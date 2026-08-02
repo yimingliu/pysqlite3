@@ -4,5 +4,8 @@ include LICENSE
 include setup.py
 include src/*.h
 include src/*.c
+# setup.py imports fetch_source to download the pinned amalgamation, so an sdist
+# without this cannot build.
+include build-scripts/*.py
 
 global-exclude *~ *.pyc
